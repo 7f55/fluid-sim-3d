@@ -1,0 +1,211 @@
+# ==============================================================================
+# 3D Two-Phase Navier-Stokes Simulation Configuration (config.toml)
+# Fluids: Air & Water at 30.0 °C (303.15 K)
+# Units : Length = mm, Volume = mL (1000 mm^3), Flow Rate = mL/s, Velocity = mm/s
+# ==============================================================================
+
+[run]
+# Execution mode (overridden by the --mode CLI flag):
+#   "simulate"               = run the simulation and save frames only
+#   "recreate"               = render PNGs from saved frames and stitch recreation_3d.mp4
+#   "stitch"                 = only stitch the existing renders/render_*.png into recreation_3d.mp4 (fastest)
+#   "both"                   = simulate, then recreate
+#   "calibrate"              = run hardware & time-budget calibration only (prints report & updates config.toml if write_config = true)
+#   "calibrate_and_run"      = calibrate optimal voxel size & solver parameters from [calibration], then immediately run "both" (simulate + recreate)
+#   "calibrate_and_simulate" = calibrate optimal parameters from [calibration], then immediately run "simulate" only
+mode = "calibrate_and_run"
+# Output directory where state files (frames/*.npz), logs, CSV, and video are saved
+output_dir = "data/sim_output/run_3d"
+# Number of frames to simulate and save
+total_frames = 1341
+# Save a frame_XXXXX.npz state file every N frames
+save_every_n_frames = 1
+# Recreated animation frame rate (FPS)
+recreation_fps = 15
+# Path to the dedicated renderer configuration TOML file (controls both "speed" and "classic" renderers)
+renderer_config = "standalone/renderer.toml"
+# Resume from the latest saved checkpoint (`checkpoint_latest.npz`) instead of starting from Frame 1
+resume = false
+
+[hardware]
+# Hardware acceleration mode:
+#   "standard"   = (Default) Uses actively maintained backends only ("auto" -> Vulkan GPU or CPU, "vulkan", "cpu")
+#   "deprecated" = Required to enable legacy backends in ./deprecated/ ("cuda" NVIDIA GPU or "qsv" Intel Quick Sync)
+mode = "standard"
+# Acceleration backend:
+#   Standard mode  : "auto" (Vulkan GPU Compute -> CPU Parallel), "hybrid" (Simultaneous CPU + Vulkan GPU), "vulkan", or "cpu"
+#   Deprecated mode: "deprecated" (auto-selects CUDA/QSV), "cuda" (NVIDIA GPU), or "qsv" (Intel Quick Sync)
+backend = "vulkan"
+# Hybrid CPU + GPU parallelization settings (used when backend = "hybrid"):
+#   hybrid_gpu_fraction : Initial fraction of the 3D domain assigned to Vulkan GPU (0.15..0.85, default 0.50)
+#   hybrid_auto_balance : Dynamically rebalance X-slab split between CPU & GPU to equalize step times
+hybrid_gpu_fraction = 0.50
+hybrid_auto_balance = true
+# Which legacy backend to load from ./deprecated/ when mode = "deprecated" (or backend = "deprecated"):
+#   "auto" (prefers CUDA, then QSV), "cuda", or "qsv"
+deprecated_backend = "auto"
+# Number of CPU threads (0 = use all available CPU cores automatically)
+threads = 0
+# Windows Vulkan Compute TDR prevention ("auto" = enabled automatically on Windows, true, or false)
+# Splits Vulkan compute passes into smaller iteration batches and Z-axis slabs to avoid WDDM 2s TDR resets.
+vulkan_full_substep = false
+vulkan_tdr_chunking = "auto"
+vulkan_tdr_max_iters_per_submit = 4
+vulkan_tdr_z_slab_size = 32
+
+[stl]
+# Path to the 3D .stl file to load, center (with room on sides), and voxelize (e.g. "models/stepped_deflector.stl" or "models/cup.stl").
+# If the file does not exist yet and matches the default sample path, it is generated automatically.
+filepath = "data/models/Container-Body.stl"
+# Scale factor to convert STL vertex units to millimeters (1.0 = already in mm, 1000.0 = m to mm)
+scale_to_mm = 1.0
+# Target 3D voxel size in millimeters [mm] when adapting the 3D grid to the STL object
+voxel_size_mm = 0.3731
+min_grid_dim = 36
+max_grid_dim = 1296
+# Enable Cut-Cell / Embedded Boundary (fractional fluid volume θ & face area fractions Ax, Ay, Az)
+# Eliminates staircase boundary artifacts on angled/curved STL facets and saves 70-80% compute cost.
+embedded_boundary = true
+# Sub-voxel resolution per axis for computing fractional cell volume & face areas (e.g. 4 => 4x4x4 = 64 sub-voxels/cell)
+cut_cell_sub_res = 4
+# Room/padding around the centered STL object
+side_margin_ratio = 0.35
+min_padding_mm = 18.0
+bottom_clearance_mm = 12.0
+top_headroom_mm = 28.0
+
+[physics]
+temperature_c = 30.0
+dt = 0.01119
+substeps = 2
+pressure_iterations = 59
+sor_omega = 1.789
+vorticity_confinement = 1.70
+# Pressure Poisson solver: "sor" (Red-Black SOR), "mg_sor" (2-Level Geometric Multigrid), or "pcg" (Jacobi PCG)
+pressure_solver = "sor"
+# VOF free-surface advection scheme: "semi_lagrangian" (fastest) or "mules" (Algebraic Flux-Corrected Sharp VOF)
+vof_scheme = "semi_lagrangian"
+# Adaptive CFL time stepping (opt-in; keep false to strictly match calibrate.py fixed-substep time budget)
+adaptive_cfl = false
+cfl_target = 12.0
+min_substeps = 1
+max_substeps = 8
+# Gravity in mm/s^2 (downward along -Z: -9.81 m/s^2 = -9810.0 mm/s^2)
+gravity_mm_s2 = [0.0, 0.0, -9810.0]
+
+[boundaries]
+# Pick which of the 6 box sides are Solid Walls (true) vs Open Borders (false) where fluid disappears.
+# Default: all 6 sides are false (none is a wall).
+left = false    # -X
+right = false   # +X
+front = false   # -Y
+back = false    # +Y
+bottom = false  # -Z (floor)
+top = false     # +Z
+
+# Wind condition at the start: "no_wind", "laminar", or "turbulent"
+wind_mode = "no_wind"
+wind_speed_mm_s = 650.0
+turbulence_intensity = 0.45
+turbulence_freq_hz = 4.0
+
+[sink]
+# Permanent overhead water sink (can be turned ON or OFF, with selectable flow rate in mL/s)
+enabled = true
+flow_rate_ml_s = 0.8
+nozzle_radius_mm = 2.0
+# Optional relative (X, Y, Z) position in [0, 1] (Z is automatically placed above the centered STL)
+rel_x = 0.50
+rel_y = 0.50
+rel_z = 0.88
+# Optional time [s] to automatically turn the permanent sink OFF during simulation (0.0 = stay ON)
+turn_off_after_s = 5.0
+
+[measurement]
+# Height band above the floor [mm] used to measure water leaving by the floor
+# and on the lateral walls/borders close to the floor (instantaneous & average mL/s)
+near_floor_height_mm = 0.0
+
+[storage]
+# Frame .npz storage efficiency profile:
+#   "compact"   = (Recommended) Saves quantized uint8 water VOF alpha (0..255) + telemetry scalars (~91% smaller)
+#   "quantized" = Saves uint8 water VOF alpha + int8 normalized velocities (u, v, w) with scale factors (~54% smaller)
+#   "full"      = Legacy format saving all 5 3D fields (alpha, u, v, w, smoke) in float16
+profile = "compact"
+# Fine-grained overrides when profile = "compact":
+save_velocity = false
+save_smoke = false
+quantize_alpha = true
+quantize_velocity = true
+# Asynchronous background .npz zlib compression & atomic disk saving (hides I/O latency)
+async_save = true
+async_max_pending = 4
+
+[calibration]
+# Automated CFD calibration & time-budget optimizer settings (used by calibrate.py, --calibrate,
+# or when [run] mode = "calibrate", "calibrate_and_run", or "calibrate_and_simulate"):
+# Optimization tier to apply:
+#   "max"      = Maximum Accuracy within wall-clock, RAM, and storage limits (default)
+#   "balanced" = Balanced speed/accuracy (~35% of active time/storage ceiling)
+#   "low"      = Fast preview (~10% of active time/storage ceiling)
+profile = "max"
+# Target maximum real-world execution budget in hours (default: 3.0 hours)
+max_wall_time_hours = 3.00
+# Physical duration of the 3D fluid scenario to simulate in seconds (e.g. 5.0 s)
+target_sim_time_s = 15.00
+# Compute wall-clock safety factor in (0.50, 0.98) reserving headroom for I/O and PNG recreation
+safety_factor = 0.85
+# Maximum fraction of currently available system RAM allowed for 3D fields + temporary arrays (0.70 = 70%)
+ram_limit_fraction = 0.90
+# Maximum fraction of free disk space on the output_dir drive allowed for .npz + .png files (0.50 = 50%)
+storage_limit_fraction = 0.30
+# Micro-benchmark settings (< 10-15s non-destructive trial on N^3 miniature grid)
+bench_grid_dim = 40
+bench_warmup_substeps = 2
+bench_timed_substeps = 8
+# Automatically write the calibrated optimal parameters (voxel_size_mm, dt, total_frames,
+# pressure_iterations, sor_omega, vorticity_confinement) back into config.toml
+write_config = true
+# Optionally persist the fastest auto-benchmarked backend into [hardware] backend in config.toml
+persist_selected_backend = false
+# Optional file path to save the full calibration JSON report (leave "" to disable)
+report_json = ""
+
+[cluster]
+# Local Network HPC Cluster role (overridden by --cluster-role CLI flag):
+#   "standalone" = (Default) Single-machine execution
+#   "host"       = HPC Server/Host that coordinates clients, records frames, and optionally computes a prism
+#   (For cluster worker clients, run the standalone zero-disk `python client/client.py` instead)
+role = "standalone"
+# Baked-in default address & mDNS hostname for automatic LAN connection (Linux / macOS / Windows)
+default_host = "fluid-hpc.local"
+fallback_bind_ip = "0.0.0.0"
+port = 54321
+discovery_port = 54320
+enable_mdns = true
+# Allow the Host to also compute a rectangular prism as a local client, using a stricter safety factor
+# (0.65 compute / 0.55 RAM) so the Host retains headroom for network coordination and disk recording
+host_as_client = true
+host_safety_factor = 0.65
+host_ram_limit_fraction = 0.55
+# Minimum remote clients to wait for before starting (and timeout in seconds)
+min_clients = 1
+join_timeout_s = 15.0
+# Delta compression: send full array on Frame 1, then send only changed voxels (|delta| > eps)
+delta_compression = true
+delta_quantize_eps = 1e-5
+# Dynamic locality-preserving load balancing across rectangular prisms
+rebalance_threshold = 0.20
+rebalance_interval_frames = 3
+max_boundary_shift_voxels = 6
+# Crash & timeout redundancy
+heartbeat_interval_s = 2.0
+step_timeout_s = 12.0
+max_task_retries = 3
+# Host Browser GUI Dashboard & Remote Client Backend Control
+dashboard_enabled = true
+dashboard_port = 8080
+client_backend = "auto"
+
+
+

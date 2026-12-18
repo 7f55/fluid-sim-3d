@@ -1,0 +1,17 @@
+# Python bytecode & Numba caches
+__pycache__/
+*.py[cod]
+*.nbc
+*.nbi
+
+# Runtime outputs, profiles, archives, & deprecated build artifacts
+data/sim_output/
+data/sim_profiles/
+archive/
+deprecated/executable/dist/
+build/
+dist/
+*.spec
+*.log
+*.zip
+!deprecated/legacy_cluster_client_backup.zip

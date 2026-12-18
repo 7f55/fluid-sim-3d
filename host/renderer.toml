@@ -1,0 +1,148 @@
+# ==============================================================================
+# 3D Fluid Simulation Renderer Configuration (renderer.toml)
+# Controls both the New High-Visibility Speed Renderer ("speed") and the
+# Original Classic Water-Fraction Renderer ("classic").
+# ==============================================================================
+
+[renderer]
+# Which renderer to use when recreating PNG frames and MP4 video:
+#   "speed"   = (Default) New renderer that colors water by 3D flow speed (mm/s)
+#               using high-visibility neon/bright colors so water is always easy to see
+#   "classic" = Original renderer showing water volume fraction (cyan/blue)
+#   "both"    = Run both renderers (saves recreation_3d.mp4 and recreation_speed_3d.mp4)
+active = "speed"
+
+# Video and figure output settings
+fps = 15
+figure_size = [16.0, 6.6]
+dpi = 100
+output_video_name = "recreation_3d.mp4"
+classic_video_name = "recreation_classic_3d.mp4"
+speed_video_name = "recreation_speed_3d.mp4"
+
+# 3D camera view angle (elevation and azimuth in degrees)
+camera_elev = 23.0
+camera_azim = -50.0
+
+# Minimum Water Volume-of-Fluid (alpha in [0, 1]) treated as visible water
+alpha_threshold = 0.015
+
+# Maximum number of 3D scatter points and STL mesh triangles drawn per frame (for fast rendering)
+max_scatter_points = 3000
+max_stl_triangles = 3500
+
+# Parallel CPU worker processes for local rendering (0 = auto multi-core, 1 = sequential)
+parallel_render_workers = 0
+
+
+# ==============================================================================
+# [speed] — New High-Visibility Water Speed Renderer Settings
+# Colors every water voxel by its 3D speed |V| = sqrt(u^2 + v^2 + w^2) [mm/s]
+# while keeping even 0 mm/s (stationary/pooled) water bright and unmistakable
+# against the dark background and translucent STL container.
+# ==============================================================================
+[speed]
+# Deep dark canvas colors so bright water colors pop with maximum contrast
+background_color = "#0b101b"
+panel_bg_color = "#101726"
+empty_air_color = "#101726"
+
+# High-visibility color stops from Slow Water (0.0) -> Fast Water (1.0):
+#   0.00 : "#00e5ff" (Bright Electric Cyan — slow/pooled water is still unmistakably visible!)
+#   0.28 : "#00ff87" (Vivid Spring Green / Neon Mint — gentle spreading flow)
+#   0.55 : "#ffe600" (Bright Sunny Yellow — moderate falling/deflecting stream)
+#   0.80 : "#ff7b00" (Vivid Tangerine Orange — fast impinging flow)
+#   1.00 : "#ff1744" (Hot Crimson Red — peak jet / splash speed)
+speed_cmap_colors = [
+    "#00e5ff",
+    "#00ff87",
+    "#ffe600",
+    "#ff7b00",
+    "#ff1744",
+]
+
+# Speed colorbar range [mm/s]:
+#   If auto_scale_speed = true, vmax_mm_s adapts automatically to the simulation's speed range
+#   (bounded between auto_vmax_floor_mm_s and vmax_mm_s).
+auto_scale_speed = true
+vmin_mm_s = 0.0
+vmax_mm_s = 1400.0
+auto_vmax_floor_mm_s = 450.0
+
+# 3D Water particle visibility settings
+water_scatter_alpha = 0.88
+point_size_min = 8.0
+point_size_max = 25.0
+water_edge_highlight = true
+water_edge_color = "#e0f7fa"
+water_edge_linewidth = 0.25
+
+# 2D X-Z slice water visibility enhancements (crisp outline around water body + colorbar)
+show_colorbar = true
+show_water_contour = true
+water_contour_color = "#e0f7fa"
+water_contour_linewidth = 0.9
+show_near_floor_line = true
+near_floor_line_color = "#00e5ff"
+
+# Translucent muted STL mesh styling so water inside/behind the STL is clearly visible
+stl_face_color = "#6c7a89"
+stl_edge_color = "#2e3742"
+stl_alpha = 0.32
+stl_slice_center_rgba = [0.72, 0.78, 0.84, 0.65]
+stl_slice_offcenter_rgba = [0.45, 0.50, 0.58, 0.48]
+
+# Permanent sink marker colors
+sink_on_color = "#00e5ff"
+sink_off_color = "#ff5252"
+
+# Telemetry panel (Panel 3) colors & speed overlay
+inst_outflow_color = "#00e5ff"
+avg_outflow_color = "#ffe600"
+sink_inflow_color = "#00ff87"
+show_speed_telemetry = true
+speed_curve_color = "#ff5252"
+
+
+# ==============================================================================
+# [classic] — Original Classic Renderer Settings (Water Volume Fraction View)
+# Preserves the original 3-panel look and allows full customization from TOML.
+# ==============================================================================
+[classic]
+background_color = "#101520"
+panel_bg_color = "#141c2b"
+
+# 3D scatter colors for water above vs inside the near-floor measurement zone
+water_color_upper = "#0984e3"
+water_color_near_floor = "#00cec9"
+water_scatter_alpha = 0.65
+point_size_min = 6.0
+point_size_max = 22.0
+
+# 2D X-Z water volume fraction colormap stops (0.0 = dark air -> 1.0 = bright cyan water)
+xz_cmap_colors = [
+    "#141c2b",
+    "#182b49",
+    "#0984e3",
+    "#00cec9",
+    "#81ecec",
+]
+xz_vmax_min = 0.18
+show_near_floor_line = true
+near_floor_line_color = "#00cec9"
+
+# STL mesh appearance in 3D and 2D X-Z slice
+stl_face_color = "#a4b0be"
+stl_edge_color = "#2f3542"
+stl_alpha = 0.58
+stl_slice_center_rgba = [0.82, 0.86, 0.90, 0.92]
+stl_slice_offcenter_rgba = [0.52, 0.58, 0.66, 0.78]
+
+# Permanent sink marker colors
+sink_on_color = "#00d2d3"
+sink_off_color = "#ff6b6b"
+
+# Telemetry panel (Panel 3) curve colors
+inst_outflow_color = "#00d2d3"
+avg_outflow_color = "#feca57"
+sink_inflow_color = "#54a0ff"
